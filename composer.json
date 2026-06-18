@@ -1,0 +1,29 @@
+{
+    "name": "schema-ops/dropper",
+    "description": "A Laravel package providing Artisan-powered database table management commands.",
+    "type": "library",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "SchemaOps\\Dropper\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "SchemaOps\\Dropper\\DropperServiceProvider"
+            ]
+        }
+    },
+    "require": {
+        "php": "^8.2",
+        "illuminate/support": "^11.0|^12.0",
+        "illuminate/console": "^12.62"
+    },
+    "authors": [
+        {
+            "name": "Hardik Davera",
+            "email": "daverahardik5@gmail.com"
+        }
+    ]
+}
