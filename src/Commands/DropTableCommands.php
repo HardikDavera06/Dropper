@@ -3,23 +3,66 @@
 namespace SchemaOps\Dropper\Commands;
 
 use Illuminate\Console\Command;
+use SchemaOps\Dropper\Services\DropTableService;
 use Illuminate\Support\Facades\Schema;
+use SchemaOps\Dropper\Traits\ConsoleHelpers;
 
 class DropTableCommands extends Command
 {
+    use ConsoleHelpers;
+
     /** Signature */
-    protected $signature = "drop:table {table}";
-    protected $description = "Drop database table";
+    protected $signature = "drop:table 
+            {table*  : Tables name}
+            {--force : Disable foreign key check before drop tables}
+    ";
+    protected $description = "Drop database tables";
+
+    /**
+     * dropTableService service instance
+     * @var DropTableService;
+     */
+    protected $dropTableService;
+
+    /**
+     * Create a new command instance
+     * @param DropTableService $dropTableService
+     */
+    public function __construct(DropTableService $dropTableService)
+    {
+        parent::__construct();
+        $this->dropTableService = $dropTableService;
+    }
 
     public function handle()
     {
-        $table = $this->argument('table');
+        try {
+            if ($this->option('force')) {
+                Schema::disableForeignKeyConstraints();
+            }
 
-        if (!Schema::hasTable($table)) {
-            $this->error("Table {$table} does not exists");
-            return 1;
+            $result =  $this->dropTableService->handle(
+                $this->argument('table'), 
+            );
+
+            if ($result->hasErrors()) {
+                foreach ($result->errors() as $errorMessage) {
+                    $this->displayDropTableFailure($errorMessage->table);
+                    $this->components->error($errorMessage->message);
+                }
+            }
+
+            if ($result->hasSucesses()) {
+                foreach ($result->successes() as $successMessage) {
+                    $this->components->success($successMessage->message);
+                }
+            }
+        } finally {
+            if ($this->option('force')) {
+                Schema::enableForeignKeyConstraints();
+            }
         }
 
-        Schema::dropIfExists("{$table}");
+        return $result->hasErrors() ? Command::FAILURE : Command::SUCCESS;
     }
 }
