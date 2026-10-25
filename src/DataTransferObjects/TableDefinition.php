@@ -3,13 +3,14 @@
 namespace SchemaOps\Dropper\DataTransferObjects;
 
 
-class TableDefinition 
+class TableDefinition
 {
     public function __construct(
-        protected string $name,
-        protected array $columns,
-        protected array $indexes,
-        protected array $foreignKeys,
-        protected array $options
-    ) {}
+        public string $table,
+        public array $columns,
+        public array $indexes,
+        public array $foreignKeys,
+        public array $options
+    ) {
+    }
 }

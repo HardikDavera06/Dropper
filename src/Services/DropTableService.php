@@ -7,6 +7,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Schema;
 use SchemaOps\Dropper\Supports\DatabaseErrorsAnalyzer;
 use SchemaOps\Dropper\DataTransferObjects\DropResults;
+use SchemaOps\Dropper\Generators\MigrationGenerator;
 use Throwable;
 
 class DropTableService
@@ -23,28 +24,50 @@ class DropTableService
      * @var TableInspector;
      */
     protected TableInspector $tableInspector;
-    
+
+    /**
+     * Generate table migration
+     * @var MigrationGenerator;
+     */
+    protected MigrationGenerator $migrationGenerator;
+
+    /**
+     * Collect results of table migratoins
+     * @var MigrationGenerator;
+     */
+    protected DropResults $result;
+
     /**
      * Create instance of service
-     * @param DatabaseErrorsAnalyzer $databaseErrorsAnalyzer
+     * @param DatabaseErrorsAnalyzer $databaseErrorsAnalyzer,
+     * @param TableInspector $tableInspector,
+     * @param MigrationGenerator $migrationGenerator,
+     * @param DropResults $result,
      */
     public function __construct(
         DatabaseErrorsAnalyzer $databaseErrorsAnalyzer,
-        TableInspector $tableInspector
-    )
-    {
+        TableInspector $tableInspector,
+        MigrationGenerator $migrationGenerator,
+        DropResults $result
+    ) {
         $this->databaseErrorsAnalyzer = $databaseErrorsAnalyzer;
         $this->tableInspector = $tableInspector;
+        $this->migrationGenerator = $migrationGenerator;
+        $this->result = $result;
     }
 
-
-    public function handle(array $tables, array $options = []): DropResults 
+    /**
+     * Handle tables operation and migrations generation 
+     * @param array $tables
+     * @param array $options
+     * @return DropResults
+     */
+    public function handle(array $tables, array $options = []): DropResults
     {
-        $result = new DropResults();
         foreach ($tables as $table) {
             try {
-                if (! Schema::hasTable($table)) {
-                    $result->addError($table, "`{$table}` table does not exist");
+                if (!Schema::hasTable($table)) {
+                    $this->result->addError($table, "`{$table}` table does not exist");
                     continue;
                 }
 
@@ -52,22 +75,28 @@ class DropTableService
                  * Add here condition for if have backup options then enable
                  * this funcationlity
                  */
-                $this->tableInspector->inspect($table);
+                $TableDefinition = $this->tableInspector->inspect($table);
 
+                if ($options['backup']) {
+                    $this->migrationGenerator->generate($TableDefinition, $options['force']);
+                }
 
                 Schema::dropIfExists($table);
-                $result->addSuccess($table, "`{$table}` table dropped successfully");
+                $this->result->addSuccess($table, "`{$table}` table dropped successfully");
+
             } catch (QueryException $e) {
                 $this->databaseErrorsAnalyzer->isForeignKeyConstraint($e) ?
-                  $result->addError($table, "`{$table}` table referenced by a foreign key constraint in another table.")
-                : $result->addError($table, $e->getMessage());
+                    $this->result->addError($table, "`{$table}` table referenced by a foreign key constraint in another table.")
+                    : $this->result->addError($table, $e->getMessage());
                 continue;
+
             } catch (Throwable $e) {
-                $result->addError($table, $e->getMessage());
+                $this->result->addError($table, $e->getMessage());
                 continue;
+
             }
         }
 
-        return $result;
+        return $this->result;
     }
 }

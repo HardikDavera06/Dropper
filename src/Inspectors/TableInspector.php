@@ -8,33 +8,57 @@ use Illuminate\Support\Facades\Schema;
 
 class TableInspector
 {
-
-    public function inspect(string $table) : TableDefinition
+    /**
+     * Inspect table definations
+     * @param string $table
+     * @return TableDefinition
+     */
+    public function inspect(string $table): TableDefinition
     {
-        return  new TableDefinition(
-            name: $table,
+        return new TableDefinition(
+            table: $table,
             columns: $this->getColumns($table),
             indexes: $this->getIndexes($table),
             foreignKeys: $this->getForeignKeys($table),
             options: $this->getTableOptions($table)
         );
     }
-    
+
+    /**
+     * Get all columns of table
+     * @param string $table
+     * @return array
+     */
     private function getColumns(string $table): array
     {
         return Schema::getColumns($table);
     }
 
+    /**
+     * Get all indexes of table
+     * @param string $table
+     * @return array
+     */
     private function getIndexes(string $table): array
     {
         return Schema::getIndexes($table);
     }
 
+    /**
+     * Get all foreign key of table
+     * @param string $table
+     * @return array
+     */
     private function getForeignKeys(string $table): array
     {
         return Schema::getForeignKeys($table);
     }
 
+    /**
+     * Get extra table options for add configuration in migration 
+     * @param string $table
+     * @return array{charset: mixed, collation: mixed, comment: mixed, engine: mixed}
+     */
     private function getTableOptions(string $table): array
     {
         $tableDetails = DB::selectOne("

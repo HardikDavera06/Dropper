@@ -15,8 +15,9 @@ class DropTableCommands extends Command
     protected $signature = "drop:table 
             {table*  : Tables name}
             {--force : Disable foreign key check before drop tables}
+            {--backup : Generate migrations of dropped tables}
     ";
-    protected $description = "Drop database tables";
+    protected $description = "Drop database tables | auto generate dropped tables migrations";
 
     /**
      * dropTableService service instance
@@ -41,8 +42,12 @@ class DropTableCommands extends Command
                 Schema::disableForeignKeyConstraints();
             }
 
-            $result =  $this->dropTableService->handle(
-                $this->argument('table'), 
+            $result = $this->dropTableService->handle(
+                $this->argument('table'),
+                [
+                    'backup' => $this->option('backup'),
+                    'force' => $this->option('force')
+                ]
             );
 
             if ($result->hasErrors()) {
