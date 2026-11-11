@@ -20,7 +20,7 @@ class DropResults
      */
     public function hasErrors(): bool
     {
-        return ! empty($this->errors);
+        return !empty($this->errors);
     }
 
     /**
@@ -29,7 +29,7 @@ class DropResults
      */
     public function hasSucesses(): bool
     {
-        return ! empty($this->successes);
+        return !empty($this->successes);
     }
 
     /**
@@ -58,8 +58,8 @@ class DropResults
      */
     public function addError(string $table, string $message): void
     {
-        $this->errors[] = new class($table, $message) {
-            public string $table; 
+        $this->errors[] = new class ($table, $message) {
+            public string $table;
             public string $message;
 
             public function __construct(string $table, string $message)
@@ -78,7 +78,7 @@ class DropResults
      */
     public function addSuccess(string $table, string $message): void
     {
-        $this->successes[] = new class($table, $message) {
+        $this->successes[] = new class ($table, $message) {
             public string $table;
             public string $message;
 

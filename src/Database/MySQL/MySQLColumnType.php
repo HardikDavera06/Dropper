@@ -39,7 +39,7 @@ class MySQLColumnType
         'text' => ColumnTypes::TEXT,
         'mediumtext' => ColumnTypes::MEDIUM_TEXT,
         'longtext' => ColumnTypes::LONG_TEXT,
-        'enum' => ColumnTypes::ENUM,
+        'enum' => ColumnTypes::ENUM ,
         'set' => ColumnTypes::SET,
         'date' => ColumnTypes::DATE,
         'time' => ColumnTypes::TIME,
@@ -60,6 +60,9 @@ class MySQLColumnType
 
     /**
      * Map database type_name and type to ColumnTypes enum.
+     * @param string $typeName
+     * @param string $type
+     * @return ColumnTypes
      */
     public static function toColumnType(string $typeName, ?string $type = null): ?ColumnTypes
     {
@@ -70,6 +73,9 @@ class MySQLColumnType
 
     /**
      * Resolve the map key for MySQL column type mapping.
+     * @param string $typeName
+     * @param string $type
+     * @return string
      */
     public static function resolveMapKey(string $typeName, ?string $type = null): string
     {
@@ -94,31 +100,5 @@ class MySQLColumnType
         }
 
         return $typeName;
-    }
-
-    /**
-     * Get the mapped ColumnTypes by exact key.
-     */
-    public static function get(string $key): ?ColumnTypes
-    {
-        return self::$map[strtolower(trim($key))] ?? null;
-    }
-
-    /**
-     * Check if map has key.
-     */
-    public static function has(string $key): bool
-    {
-        return isset(self::$map[strtolower(trim($key))]);
-    }
-
-    /**
-     * Get the full mapping array.
-     *
-     * @return array<string, ColumnTypes>
-     */
-    public static function getMap(): array
-    {
-        return self::$map;
     }
 }

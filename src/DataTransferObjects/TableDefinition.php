@@ -5,6 +5,14 @@ namespace SchemaOps\Dropper\DataTransferObjects;
 
 class TableDefinition
 {
+    /**
+     * Define table schema structure details 
+     * @param string $table
+     * @param array $columns
+     * @param array $indexes
+     * @param array $foreignKeys
+     * @param array $options
+     */
     public function __construct(
         public string $table,
         public array $columns,
