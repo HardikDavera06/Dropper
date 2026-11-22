@@ -47,8 +47,9 @@ class ColumnTypeValidator
 
     /**
      * Check if the column type is a string or char type.
-     * @param ColumnTypes $type
-     * @return bool
+     *
+     * @param  ColumnTypes|null  $type  
+     * @return bool 
      */
     public static function isStringOrChar(?ColumnTypes $type): bool
     {
@@ -57,8 +58,9 @@ class ColumnTypeValidator
 
     /**
      * Check if the column type is a decimal type.
-     * @param ColumnTypes $type
-     * @return bool
+     *
+     * @param  ColumnTypes|null  $type  
+     * @return bool 
      */
     public static function isDecimal(?ColumnTypes $type): bool
     {
@@ -67,8 +69,9 @@ class ColumnTypeValidator
 
     /**
      * Check if the column type is float or double.
-     * @param ColumnTypes $type
-     * @return bool
+     *
+     * @param  ColumnTypes|null  $type 
+     * @return bool 
      */
     public static function isFloatOrDouble(?ColumnTypes $type): bool
     {
@@ -77,8 +80,9 @@ class ColumnTypeValidator
 
     /**
      * Check if the column type is enum or set.
-     * @param ColumnTypes $type
-     * @return bool
+     *
+     * @param  ColumnTypes|null  $type  
+     * @return bool 
      */
     public static function isEnumOrSet(?ColumnTypes $type): bool
     {
@@ -86,9 +90,63 @@ class ColumnTypeValidator
     }
 
     /**
+     * Check if the column type is an auto-incrementing primary key type.
+     *
+     * @param  ColumnTypes|null  $type  
+     * @return bool 
+     */
+    public static function isIncrement(?ColumnTypes $type): bool
+    {
+        return in_array($type, [
+            ColumnTypes::BIG_INCREMENTS,
+            ColumnTypes::INCREMENTS,
+            ColumnTypes::INTEGER_INCREMENTS,
+            ColumnTypes::MEDIUM_INCREMENTS,
+            ColumnTypes::SMALL_INCREMENTS,
+            ColumnTypes::TINY_INCREMENTS,
+        ], true);
+    }
+
+    /**
+     * Check if the column type is an unsigned integer type.
+     *
+     * @param  ColumnTypes|null  $type  
+     * @return bool 
+     */
+    public static function isUnsignedInteger(?ColumnTypes $type): bool
+    {
+        return in_array($type, [
+            ColumnTypes::UNSIGNED_BIG_INTEGER,
+            ColumnTypes::UNSIGNED_INTEGER,
+            ColumnTypes::UNSIGNED_MEDIUM_INTEGER,
+            ColumnTypes::UNSIGNED_SMALL_INTEGER,
+            ColumnTypes::UNSIGNED_TINY_INTEGER,
+        ], true);
+    }
+
+    /**
+     * Convert an unsigned integer column type to its respective auto-incrementing primary key type.
+     *
+     * @param  ColumnTypes  $type  
+     * @return ColumnTypes|null 
+     */
+    public static function toIncrementType(ColumnTypes $type): ?ColumnTypes
+    {
+        return match ($type) {
+            ColumnTypes::UNSIGNED_BIG_INTEGER => ColumnTypes::BIG_INCREMENTS,
+            ColumnTypes::UNSIGNED_INTEGER => ColumnTypes::INTEGER_INCREMENTS,
+            ColumnTypes::UNSIGNED_MEDIUM_INTEGER => ColumnTypes::MEDIUM_INCREMENTS,
+            ColumnTypes::UNSIGNED_SMALL_INTEGER => ColumnTypes::SMALL_INCREMENTS,
+            ColumnTypes::UNSIGNED_TINY_INTEGER => ColumnTypes::TINY_INCREMENTS,
+            default => null,
+        };
+    }
+
+    /**
      * Check if EXTRA attribute contains 'on update current_timestamp'.
-     * @param string $extra
-     * @return bool
+     *
+     * @param  string|null  $extra 
+     * @return bool 
      */
     public static function hasOnUpdateCurrentTimestamp(?string $extra): bool
     {
@@ -101,9 +159,10 @@ class ColumnTypeValidator
 
     /**
      * Check if a column has an explicit collation that differs from the default collation.
-     * @param string $collation
-     * @param string $defaultCollation 
-     * @return bool
+     *
+     * @param  string|null  $collation  
+     * @param  string  $defaultCollation 
+     * @return bool 
      */
     public static function hasExplicitCollation(
         ?string $collation,

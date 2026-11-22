@@ -22,9 +22,7 @@ return new class extends Migration
 
             {{$foreignkey}}
             
-            {{$index}}
-            
-            {{$unique}}
+            {{$indexes}}
         });
     }
 }

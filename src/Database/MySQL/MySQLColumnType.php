@@ -60,12 +60,14 @@ class MySQLColumnType
 
     /**
      * Map database type_name and type to ColumnTypes enum.
-     * @param string $typeName
+     * @param string $typeName,
      * @param string $type
      * @return ColumnTypes
      */
-    public static function toColumnType(string $typeName, ?string $type = null): ?ColumnTypes
-    {
+    public static function toColumnType(
+        string $typeName,
+        ?string $type = null
+    ): ?ColumnTypes {
         $key = self::resolveMapKey($typeName, $type);
 
         return self::$map[$key] ?? null;
@@ -73,7 +75,7 @@ class MySQLColumnType
 
     /**
      * Resolve the map key for MySQL column type mapping.
-     * @param string $typeName
+     * @param string $typeName,
      * @param string $type
      * @return string
      */

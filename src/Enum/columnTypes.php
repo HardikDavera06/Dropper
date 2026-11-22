@@ -21,6 +21,7 @@ enum ColumnTypes: string
     // Auto-incrementing primary-key methods
     case BIG_INCREMENTS = 'bigIncrements';
     case INCREMENTS = 'increments';
+    case INTEGER_INCREMENTS = 'integerIncrements';
     case MEDIUM_INCREMENTS = 'mediumIncrements';
     case SMALL_INCREMENTS = 'smallIncrements';
     case TINY_INCREMENTS = 'tinyIncrements';
