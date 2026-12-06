@@ -40,7 +40,7 @@ Your table structure — columns, modifiers, indexes, collations, and foreign ke
 
 ## Features
 
-- **Drop one or many tables at once** — Pass a single table or a space-separated list of tables in one command.
+- **Drop one or many tables at once** — Pass a single table or a table list separated by spaces, commas, or both.
 - **Automatic restore migrations (`--backup`)** — Inspects the live table schema *before* dropping it, generates a `YYYY_MM_DD_His_restore_<table>_table.php` migration in `database/migrations`, and logs it as the next batch in the `migrations` table.
 - **Foreign key bypass (`--force`)** — Temporarily disables foreign key constraint checks while dropping referenced tables and reliably re-enables them afterward.
 - **Smart error reporting** — Continues processing remaining tables if one fails, and translates driver-specific foreign key errors (MySQL) into readable Artisan error messages.
@@ -82,7 +82,7 @@ php artisan drop:table {table*} {--force} {--backup}
 
 | Argument / Option | Description |
 | --- | --- |
-| `table*` | **Required.** One or more table names separated by spaces. |
+| `table*` | **Required.** One or more table names separated by spaces, commas, or both. |
 | `--force` | Disables foreign key constraint checks before dropping tables and re-enables them afterward. When used with `--backup`, it also wraps the generated migration's `up()` drop statement with constraint toggles. |
 | `--backup` | Inspects each table before dropping, writes a restore migration into `database/migrations/`, and records it in the `migrations` table as a new batch for `migrate:rollback`. |
 
@@ -98,9 +98,19 @@ php artisan drop:table temp_logs
 
 #### 2. Drop multiple tables in one command
 
+Separate table names with spaces:
+
 ```bash
 php artisan drop:table temp_logs legacy_sessions old_exports
 ```
+
+Or separate them with commas:
+
+```bash
+php artisan drop:table temp_logs,legacy_sessions,old_exports
+```
+
+Space- and comma-separated names can also be mixed.
 
 Each table is processed individually. If one table does not exist or hits a foreign key error, Dropper reports the failure for that table and still continues dropping the others.
 

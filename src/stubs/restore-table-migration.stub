@@ -6,11 +6,11 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    {{$foreignKeyCheckDisable}}
+
     public function up()
     {
-        {{$foreignKeyCheckDisable}}
         Schema::dropIfExists("{{$table}}");
-        {{$foreignKeyCheckEnable}}
     }
 
     public function down()
@@ -19,4 +19,7 @@ return new class extends Migration
             {{$body}}
         });
     }
+    
+    {{$foreignKeyCheckEnable}}
+
 };

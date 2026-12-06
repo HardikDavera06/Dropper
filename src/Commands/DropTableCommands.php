@@ -42,8 +42,15 @@ class DropTableCommands extends Command
                 Schema::disableForeignKeyConstraints();
             }
 
+            $tables = collect($this->argument('table'))
+                ->flatMap(fn ($table) => explode(',', $table))
+                ->map(fn ($table) => trim($table))
+                ->filter()
+                ->values()
+                ->all();
+
             $result = $this->dropTableService->handle(
-                $this->argument('table'),
+                $tables,
                 [
                     'backup' => $this->option('backup'),
                     'force' => $this->option('force')
