@@ -4,7 +4,17 @@ Dropper
 
 Drop Laravel database tables from Artisan — with automatic, rollback-ready migration backups.
 
-<p>   <a href="https://packagist.org/packages/schema-ops/dropper"><img src="https://img.shields.io/packagist/v/schema-ops/dropper.svg?style=flat-square" alt="Latest Version"></a>   <a href="https://packagist.org/packages/schema-ops/dropper"><img src="https://img.shields.io/packagist/dt/schema-ops/dropper?server=https%3A%2F%2Fpackagist.org&style=flat-square" alt="Total Downloads"></a>   <a href="https://packagist.org/packages/schema-ops/dropper"><img src="https://img.shields.io/packagist/php-v/schema-ops/dropper.svg?style=flat-square" alt="PHP Version"></a>   <a href="https://github.com/HardikDavera06/Dropper/blob/main/LICENSE"><img src="https://img.shields.io/github/license/HardikDavera06/Dropper.svg?style=flat-square" alt="License"></a> </p>
+    <p>   
+        <a href="https://packagist.org/packages/schema-ops/dropper">
+            <img src="https://img.shields.io/packagist/v/schema-ops/dropper.svg?style=flat-square" alt="Latest Version">
+        </a>     
+        <a href="https://packagist.org/packages/schema-ops/dropper">
+            <img src="https://img.shields.io/packagist/php-v/schema-ops/dropper.svg?style=flat-square" alt="PHP Version">
+        </a>   
+        <a href="https://github.com/HardikDavera06/Dropper/blob/main/LICENSE">
+            <img src="https://img.shields.io/github/license/HardikDavera06/Dropper.svg?style=flat-square" alt="License">
+        </a> 
+    </p>
 
 </div>
 
