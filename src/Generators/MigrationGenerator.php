@@ -5,8 +5,7 @@ namespace SchemaOps\Dropper\Generators;
 use SchemaOps\Dropper\DataTransferObjects\DropResults;
 use SchemaOps\Dropper\DataTransferObjects\TableDefinition;
 use SchemaOps\Dropper\Supports\ColumnTypeValidator;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 
 class MigrationGenerator
 {
@@ -45,7 +44,7 @@ class MigrationGenerator
         TableDefinition $tableDefinition,
         bool $force,
         DropResults &$result
-    ): void {
+    ): string {
         $stub = file_get_contents(__DIR__ . '/../stubs/restore-table-migration.stub');
 
         $this->toggleForeignKeyCheck($stub, $force);
@@ -65,21 +64,7 @@ class MigrationGenerator
 
         $result->addSuccess($tableDefinition->table, "migration {$migrationName} generated");
 
-        if (Schema::hasTable('migrations')) {
-
-            $latestBatch = DB::table('migrations')->max('batch');
-
-            $nextBatch = ($latestBatch ?? 0) + 1;
-
-            DB::table('migrations')->insert([
-                'migration' => $migrationName,
-                'batch' => $nextBatch,
-            ]);
-
-            $result->addSuccess($tableDefinition->table, "Table logged with batch {$nextBatch}");
-        } else {
-            $result->addError($tableDefinition->table, "Migrations table not found for batch log");
-        }
+        return $migrationName;
 
     }
 
@@ -235,7 +220,9 @@ class MigrationGenerator
         $migrationDir = database_path('migrations'); 
 
         if (!is_dir($migrationDir)) {
-            mkdir($migrationDir, 0755, true);
+            if (!mkdir($migrationDir, 0755, true) && !is_dir($migrationDir)) {
+                throw new RuntimeException("Unable to create migration directory: {$migrationDir}");
+            }
         }
 
         $baseName = date('Y_m_d_His') . "_restore_{$table}_table";
@@ -249,7 +236,9 @@ class MigrationGenerator
             $counter++;
         }
 
-        file_put_contents($path, $migration);
+        if (file_put_contents($path, $migration) === false) {
+            throw new RuntimeException("Unable to write migration file: {$path}");
+        }
 
         return pathinfo($fileName, PATHINFO_FILENAME);
     }

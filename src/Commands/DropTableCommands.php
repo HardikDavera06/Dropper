@@ -59,7 +59,9 @@ class DropTableCommands extends Command
 
             if ($result->hasErrors()) {
                 foreach ($result->errors() as $errorMessage) {
-                    $this->displayDropTableFailure($errorMessage->table);
+                    if (! empty($errorMessage->table)) {
+                        $this->displayDropTableFailure($errorMessage->table);
+                    }
                     $this->components->error($errorMessage->message);
                 }
             }

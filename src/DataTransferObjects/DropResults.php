@@ -52,17 +52,17 @@ class DropResults
 
     /**
      * Add new error message
-     * @param string $table
      * @param string $message
+     * @param string $table
      * @return void
      */
-    public function addError(string $table, string $message): void
+    public function addError(string $message, string $table = ''): void
     {
         $this->errors[] = new class ($table, $message) {
             public string $table;
             public string $message;
 
-            public function __construct(string $table, string $message)
+            public function __construct(string $table = '', string $message)
             {
                 $this->table = $table;
                 $this->message = $message;

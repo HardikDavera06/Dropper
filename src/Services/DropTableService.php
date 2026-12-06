@@ -2,6 +2,7 @@
 
 namespace SchemaOps\Dropper\Services;
 
+use Illuminate\Support\Facades\DB;
 use SchemaOps\Dropper\DataTransferObjects\DropResults;
 use SchemaOps\Dropper\Generators\MigrationGenerator;
 use SchemaOps\Dropper\Inspectors\TableInspector;
@@ -60,13 +61,13 @@ class DropTableService
      */
     public function handle(array $tables, array $options = []): DropResults
     {
-
         $this->result = new DropResults();
+        $migrations = [];
 
         foreach ($tables as $table) {
             try {
                 if (! Schema::hasTable($table)) {
-                    $this->result->addError($table, "`{$table}` table does not exist");
+                    $this->result->addError("`{$table}` table does not exist", $table);
 
                     continue;
                 }
@@ -79,26 +80,68 @@ class DropTableService
                 $this->result->addSuccess($table, "`{$table}` table dropped successfully");
 
                 if ($tableDefinition !== null) {
-                    $this->migrationGenerator->generate(
+                    $migrationName = $this->migrationGenerator->generate(
                         $tableDefinition,
                         (bool) ($options['force'] ?? false),
                         $this->result
                     );
+
+                    $migrations[] = [
+                        'migration' => $migrationName,
+                        'table' => $table,
+                    ];
                 }
-
             } catch (QueryException $e) {
-                $this->databaseErrorsAnalyzer->isForeignKeyConstraintError($e) ?
-                    $this->result->addError($table, "`{$table}` table referenced by a foreign key constraint in another table.")
-                    : $this->result->addError($table, $e->getMessage());
-
+                $this->databaseErrorsAnalyzer->isForeignKeyConstraintError($e)
+                    ? $this->result->addError("`{$table}` table referenced by a foreign key constraint in another table.", $table)
+                    : $this->result->addError($e->getMessage(), $table);
+                
                 continue;
 
             } catch (Throwable $e) {
-                $this->result->addError($table, $e->getMessage());
-
+                $this->result->addError($e->getMessage(), $table);
                 continue;
 
             }
+        }
+
+        if ($migrations === []) {
+            return $this->result;
+        }
+
+        try {
+            if (! Schema::hasTable('migrations')) {
+                $this->result->addError(
+                    "The migrations table was not found for batch logging."
+                );
+
+                return $this->result;
+            }
+
+            $latestBatch = DB::table('migrations')->max('batch');
+            $nextBatch = ($latestBatch ?? 0) + 1;
+
+            $migrationRows = array_map(
+                fn (array $migration) => [
+                    'migration' => $migration['migration'],
+                    'batch' => $nextBatch,
+                ],
+                $migrations
+            );
+
+            DB::table('migrations')->insert($migrationRows);
+
+            foreach ($migrations as $migration) {
+                $this->result->addSuccess(
+                    $migration['table'],
+                    "Migration {$migration['migration']} logged with batch {$nextBatch}"
+                );
+            }
+
+        } catch (Throwable $e) {
+            $this->result->addError(
+                $e->getMessage()
+            );
         }
 
         return $this->result;
