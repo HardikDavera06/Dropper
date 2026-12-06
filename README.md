@@ -36,7 +36,7 @@ Your table structure — columns, modifiers, indexes, collations, and foreign ke
 - **Drop one or many tables at once** — Pass a single table or a space-separated list of tables in one command.
 - **Automatic restore migrations (`--backup`)** — Inspects the live table schema *before* dropping it, generates a `YYYY_MM_DD_His_restore_<table>_table.php` migration in `database/migrations`, and logs it as the next batch in the `migrations` table.
 - **Foreign key bypass (`--force`)** — Temporarily disables foreign key constraint checks while dropping referenced tables and reliably re-enables them afterward.
-- **Smart error reporting** — Continues processing remaining tables if one fails, and translates driver-specific foreign key errors (MySQL, PostgreSQL, SQLite, SQL Server) into readable Artisan error messages.
+- **Smart error reporting** — Continues processing remaining tables if one fails, and translates driver-specific foreign key errors (MySQL) into readable Artisan error messages.
 - **Rich schema reconstruction** — Preserves auto-increment primary keys, column lengths/precision/enum values, `unsigned`, `nullable`, defaults (`useCurrent()`, `useCurrentOnUpdate()`), column & table collations, comments, single/composite/fulltext/spatial indexes, and foreign key `onUpdate`/`onDelete` actions.
 - **Zero-config Laravel auto-discovery** — Registers `DropTableCommands` automatically via `DropperServiceProvider`.
 
@@ -47,7 +47,7 @@ Your table structure — columns, modifiers, indexes, collations, and foreign ke
 - **PHP:** `^8.2`
 - **Laravel:** `^11.0` or `^12.0` (`illuminate/support`, `illuminate/console`, `illuminate/database`)
 
-> **Database Driver Note:** Column type mapping (`MySQLColumnType`) and `information_schema` enrichment (`EXTRA`, collations, table options) are tailored for **MySQL / MariaDB**. Driver-level foreign key constraint error detection supports **MySQL**, **PostgreSQL**, **SQLite**, and **SQL Server**.
+> **Database Driver Note:** Column type mapping (`MySQLColumnType`) and `information_schema` enrichment (`EXTRA`, collations, table options) are tailored for **MySQL / MariaDB**. Driver-level foreign key constraint error detection supports **MySQL**.
 
 ---
 
