@@ -22,8 +22,8 @@ class DropTableCommands extends Command
     /**
      * dropTableService service instance
      * @var DropTableService;
-     */
-    protected $dropTableService;
+     */ 
+    protected DropTableService $dropTableService;
 
     /**
      * Create a new command instance

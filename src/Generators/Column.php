@@ -26,7 +26,7 @@ class Column
 
     /**
      * Create a new Column generator instance.
-     *
+     *  
      * @param  ColumnTypeValidator  $columnTypeValidator 
      * @param  Index|null  $index 
      */
@@ -41,18 +41,23 @@ class Column
     /**
      * Generate column definitions for migration.
      *
-     * @param  array<int, array<string, mixed>>  $columns  
-     * @param  string  $table  
-     * @param  array<int, array<string, mixed>>  $indexes  
-     * @return array<int, string> 
+     * @param  array<int, array<string, mixed>>  $columns
+     * @param  string  $table
+     * @param  array<int, array<string, mixed>>  $indexes
+     * @param  array<int, array<string, mixed>>  $foreignKeys  Used to skip FK-backing indexes.
+     * @return array<int, string>
      */
     public function generate(
         array $columns,
         string $table = '',
-        array $indexes = []
+        array $indexes = [],
+        array $foreignKeys = []
     ): array {
         $columnsMetadata = $this->getColumnsMetadata($table);
         $preparedColumns = [];
+
+        // Build a set of FK-backing index names so single-column index detection skips them.
+        $fkIndexNames = $this->buildForeignKeyIndexNames($foreignKeys);
 
         foreach ($columns as $column) {
 
@@ -77,6 +82,11 @@ class Column
             // Map to ColumnTypes enum via MySQLColumnType
             $columnType = MySQLColumnType::toColumnType($typeName, $type);
 
+            // ── boolean: MySQL stores boolean as tinyint(1) ──────────────────
+            if ($columnType === ColumnTypes::TINY_INTEGER && preg_match('/tinyint\s*\(1\)/i', $type)) {
+                $columnType = ColumnTypes::BOOLEAN;
+            }
+
             // Check if column is a single primary key (alone, not composite)
             $isSinglePrimary = $this->index->isSinglePrimaryKey($name, $indexes);
 
@@ -88,11 +98,24 @@ class Column
                 }
             }
 
+            // Filter indexes so FK-backing single-column indexes don't get emitted inline.
+            $filteredIndexes = array_filter(
+                $indexes,
+                fn($idx) => empty($fkIndexNames[$idx['name'] ?? ''])
+            );
+            $filteredIndexes = array_values($filteredIndexes);
+
             // Check if column has single-column unique index
-            $isSingleUnique = $this->index->isSingleUnique($name, $indexes);
+            $isSingleUnique = $this->index->isSingleUnique($name, $filteredIndexes);
 
             // Check if column has single-column regular index
-            $isSingleIndex = $this->index->isSingleIndex($name, $indexes);
+            $isSingleIndex = $this->index->isSingleIndex($name, $filteredIndexes);
+
+            // Check if column has single-column fulltext index
+            $isSingleFulltext = $this->index->isSingleFulltext($name, $indexes);
+
+            // Check if column has single-column spatial index
+            $isSingleSpatial = $this->index->isSingleSpatial($name, $indexes);
 
             // Determine migration method based on mapped column type
             $method = $columnType ? $columnType->value : 'string';
@@ -104,7 +127,9 @@ class Column
                 $columnType,
                 $isSinglePrimary,
                 $isSingleUnique,
-                $isSingleIndex
+                $isSingleIndex,
+                $isSingleFulltext,
+                $isSingleSpatial
             );
         }
 
@@ -114,10 +139,10 @@ class Column
     /**
      * Backward-compatibility alias for generate().
      *
-     * @param  array<int, array<string, mixed>>  $columns  Array of raw column metadata from database inspection.
-     * @param  string  $table  Table name used to query extra column metadata from information_schema.
-     * @param  array<int, array<string, mixed>>  $indexes  Array of table index definitions to detect primary, unique, and index keys.
-     * @return array<int, string> List of Blueprint column definition strings for migration.
+     * @param  array<int, array<string, mixed>>  $columns  
+     * @param  string  $table  
+     * @param  array<int, array<string, mixed>>  $indexes 
+     * @return array<int, string> 
      */
     public function generateColumns(
         array $columns,
@@ -130,13 +155,15 @@ class Column
     /**
      * Build Blueprint column definition string for a given column.
      *
-     * @param  array<string, mixed>  $column  Column attributes including name, type, collation, default, etc.
-     * @param  string  $method  Laravel migration method name (e.g., string, bigIncrements, unsignedBigInteger).
-     * @param  ColumnTypes|null  $columnType  Enum representation of the column type, or null if unmapped.
-     * @param  bool  $isPrimary  Whether this column is a standalone primary key.
-     * @param  bool  $isUnique  Whether this column has a single-column unique index.
-     * @param  bool  $isIndex  Whether this column has a single-column regular index.
-     * @return string Complete Laravel Blueprint column definition statement.
+     * @param  array<string, mixed>  $column  
+     * @param  string  $method  
+     * @param  ColumnTypes|null  $columnType 
+     * @param  bool  $isPrimary 
+     * @param  bool  $isUnique  
+     * @param  bool  $isIndex
+     * @param  bool  $isFulltext
+     * @param  bool  $isSpatial
+     * @return string
      */
     protected function buildColumnDefinition(
         array $column,
@@ -144,7 +171,9 @@ class Column
         ?ColumnTypes $columnType = null,
         bool $isPrimary = false,
         bool $isUnique = false,
-        bool $isIndex = false
+        bool $isIndex = false,
+        bool $isFulltext = false,
+        bool $isSpatial = false
     ): string {
         $name = $column['name'];
         $type = strtolower($column['type'] ?? '');
@@ -169,7 +198,7 @@ class Column
         }
 
         // Single primary key without auto-increment uses explicit ->primary()
-        if ($isPrimary) {
+        if (!$isIncrement && $isPrimary) {
             $definition .= '->primary()';
         }
 
@@ -181,6 +210,16 @@ class Column
         // Single regular index uses explicit ->index()
         if ($isIndex) {
             $definition .= '->index()';
+        }
+
+        // Single fulltext index uses explicit ->fullText()
+        if ($isFulltext) {
+            $definition .= '->fullText()';
+        }
+
+        // Single spatial index uses explicit ->spatialIndex()
+        if ($isSpatial) {
+            $definition .= '->spatialIndex()';
         }
 
         if (!empty($column['nullable'])) {
@@ -208,11 +247,17 @@ class Column
             } elseif (is_bool($default)) {
                 $definition .= '->default(' . ($default ? 'true' : 'false') . ')';
             } else {
-                $definition .= "->default('" . addcslashes((string) $default, "'") . "')";
+                $defaultString = (string) $default;
+                if (strlen($defaultString) >= 2 && str_starts_with($defaultString, "'") && str_ends_with($defaultString, "'")) {
+                    $defaultString = substr($defaultString, 1, -1);
+                    $defaultString = str_replace(["''", "\\'"], "'", $defaultString);
+                }
+                $definition .= "->default('" . addcslashes($defaultString, "'") . "')";
             }
         }
 
-        if ($this->hasOnUpdateCurrentTimestamp($column['extra'] ?? '')) {
+        $extra = is_string($column['extra'] ?? null) ? $column['extra'] : null;
+        if ($this->hasOnUpdateCurrentTimestamp($extra)) {
             $definition .= '->useCurrentOnUpdate()';
         }
 
@@ -259,8 +304,11 @@ class Column
             }
         } elseif ($this->columnTypeValidator->isEnumOrSet($columnType)) {
             if (preg_match($this->columnTypeValidator::REGEX_ENUM_SET, $columnTypeDeclaration, $matches)) {
+                // MySQL may use either '' or \' to escape single quotes inside values.
                 preg_match_all($this->columnTypeValidator::REGEX_QUOTED_VALUES, $matches[1], $enumMatches);
                 $values = $enumMatches[1] ?? [];
+                // Unescape SQL doubled-quote and backslash-escaped quotes: '' or \' → '
+                $values = array_map(fn($v) => str_replace(["''", "\\'"], "'", $v), $values);
                 $args[] = '[' . implode(', ', array_map(fn($v) => "'" . addcslashes($v, "'") . "'", $values)) . ']';
             }
         }
@@ -269,10 +317,28 @@ class Column
     }
 
     /**
+     * Build a lookup of index names that back a foreign key constraint.
+     *
+     * @param  array<int, array<string, mixed>>  $foreignKeys
+     * @return array<string, true>
+     */
+    protected function buildForeignKeyIndexNames(array $foreignKeys): array
+    {
+        $names = [];
+        foreach ($foreignKeys as $fk) {
+            $fkName = $fk['name'] ?? '';
+            if (!empty($fkName)) {
+                $names[$fkName] = true;
+            }
+        }
+        return $names;
+    }
+
+    /**
      * Check if a column has an explicit collation that should be added to migration.
      *
-     * @param  string|null  $collation  Collation name to inspect (e.g., latin1_swedish_ci).
-     * @return bool True if collation differs from the default collation, false otherwise.
+     * @param  string|null  $collation 
+     * @return bool 
      */
     protected function hasExplicitCollation(?string $collation): bool
     {
@@ -282,8 +348,8 @@ class Column
     /**
      * Check if a column's extra attribute has 'on update CURRENT_TIMESTAMP'.
      *
-     * @param  string|null  $extra  Raw EXTRA attribute value from information_schema.COLUMNS.
-     * @return bool True if the attribute specifies updating to current timestamp, false otherwise.
+     * @param  string|null  $extra 
+     * @return bool 
      */
     protected function hasOnUpdateCurrentTimestamp(?string $extra): bool
     {
@@ -293,8 +359,8 @@ class Column
     /**
      * Check if a column type is an auto-incrementing primary key type.
      *
-     * @param  ColumnTypes|null  $columnType  Column type enum instance to check.
-     * @return bool True if the type represents an auto-incrementing key, false otherwise.
+     * @param  ColumnTypes|null  $columnType 
+     * @return bool 
      */
     protected function isIncrement(?ColumnTypes $columnType): bool
     {
@@ -304,8 +370,8 @@ class Column
     /**
      * Convert an unsigned integer column type to its respective increment type.
      *
-     * @param  ColumnTypes  $columnType  Unsigned integer column type to convert.
-     * @return ColumnTypes|null Corresponding increment column type, or null if not convertible.
+     * @param  ColumnTypes  $columnType  
+     * @return ColumnTypes|null 
      */
     protected function toIncrementType(ColumnTypes $columnType): ?ColumnTypes
     {
@@ -315,8 +381,8 @@ class Column
     /**
      * Get columns extra attributes and collation from information_schema.COLUMNS.
      *
-     * @param  string  $table  Table name to query metadata for.
-     * @return array<string, array{extra: string, collation: string|null}> Map of column name to metadata attributes.
+     * @param  string  $table  
+     * @return array<string, array{extra: string, collation: string|null}> 
      */
     protected function getColumnsMetadata(string $table): array
     {
@@ -350,8 +416,8 @@ class Column
     /**
      * Get columns extra attributes from information_schema.COLUMNS.
      *
-     * @param  string  $table  Table name to query extra attributes for.
-     * @return array<string, string> Map of column name to EXTRA attribute string.
+     * @param  string  $table 
+     * @return array<string, string> 
      */
     protected function getColumnsExtra(string $table): array
     {

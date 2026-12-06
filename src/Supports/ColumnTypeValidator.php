@@ -33,7 +33,7 @@ class ColumnTypeValidator
     /**
      * Regular expression to extract quoted values inside enum/set definition.
      */
-    public const REGEX_QUOTED_VALUES = "/'((?:\\\\.|[^'])*)'/";
+    public const REGEX_QUOTED_VALUES = "/'((?:''|\\\\.|[^'])*)'/";
 
     /**
      * Regular expression to match 'on update current_timestamp' in column EXTRA attribute.
@@ -48,8 +48,8 @@ class ColumnTypeValidator
     /**
      * Check if the column type is a string or char type.
      *
-     * @param  ColumnTypes|null  $type  
-     * @return bool 
+     * @param  ColumnTypes|null  $type  Column type enum to inspect.
+     * @return bool True if type is string or char, false otherwise.
      */
     public static function isStringOrChar(?ColumnTypes $type): bool
     {
@@ -59,8 +59,8 @@ class ColumnTypeValidator
     /**
      * Check if the column type is a decimal type.
      *
-     * @param  ColumnTypes|null  $type  
-     * @return bool 
+     * @param  ColumnTypes|null  $type  Column type enum to inspect.
+     * @return bool True if type is decimal, false otherwise.
      */
     public static function isDecimal(?ColumnTypes $type): bool
     {
@@ -70,8 +70,8 @@ class ColumnTypeValidator
     /**
      * Check if the column type is float or double.
      *
-     * @param  ColumnTypes|null  $type 
-     * @return bool 
+     * @param  ColumnTypes|null  $type  Column type enum to inspect.
+     * @return bool True if type is float or double, false otherwise.
      */
     public static function isFloatOrDouble(?ColumnTypes $type): bool
     {
@@ -81,8 +81,8 @@ class ColumnTypeValidator
     /**
      * Check if the column type is enum or set.
      *
-     * @param  ColumnTypes|null  $type  
-     * @return bool 
+     * @param  ColumnTypes|null  $type  Column type enum to inspect.
+     * @return bool True if type is enum or set, false otherwise.
      */
     public static function isEnumOrSet(?ColumnTypes $type): bool
     {
@@ -92,8 +92,8 @@ class ColumnTypeValidator
     /**
      * Check if the column type is an auto-incrementing primary key type.
      *
-     * @param  ColumnTypes|null  $type  
-     * @return bool 
+     * @param  ColumnTypes|null  $type  Column type enum to inspect.
+     * @return bool True if type is an auto-incrementing primary key type, false otherwise.
      */
     public static function isIncrement(?ColumnTypes $type): bool
     {
@@ -110,8 +110,8 @@ class ColumnTypeValidator
     /**
      * Check if the column type is an unsigned integer type.
      *
-     * @param  ColumnTypes|null  $type  
-     * @return bool 
+     * @param  ColumnTypes|null  $type  Column type enum to inspect.
+     * @return bool True if type is an unsigned integer, false otherwise.
      */
     public static function isUnsignedInteger(?ColumnTypes $type): bool
     {
@@ -127,8 +127,8 @@ class ColumnTypeValidator
     /**
      * Convert an unsigned integer column type to its respective auto-incrementing primary key type.
      *
-     * @param  ColumnTypes  $type  
-     * @return ColumnTypes|null 
+     * @param  ColumnTypes  $type  Unsigned integer column type to convert.
+     * @return ColumnTypes|null Corresponding increment column type, or null if not convertible.
      */
     public static function toIncrementType(ColumnTypes $type): ?ColumnTypes
     {
@@ -145,8 +145,8 @@ class ColumnTypeValidator
     /**
      * Check if EXTRA attribute contains 'on update current_timestamp'.
      *
-     * @param  string|null  $extra 
-     * @return bool 
+     * @param  string|null  $extra  Raw EXTRA attribute value from information_schema.COLUMNS.
+     * @return bool True if attribute specifies on update current_timestamp, false otherwise.
      */
     public static function hasOnUpdateCurrentTimestamp(?string $extra): bool
     {
@@ -158,11 +158,11 @@ class ColumnTypeValidator
     }
 
     /**
-     * Check if a column has an explicit collation that differs from the default collation.
+     * Check if a table or column has an explicit collation that differs from the default collation.
      *
-     * @param  string|null  $collation  
-     * @param  string  $defaultCollation 
-     * @return bool 
+     * @param  string|null  $collation  Collation name to inspect.
+     * @param  string  $defaultCollation  Default collation to compare against.
+     * @return bool True if collation is non-empty and differs from default, false otherwise.
      */
     public static function hasExplicitCollation(
         ?string $collation,

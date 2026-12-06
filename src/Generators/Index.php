@@ -5,39 +5,68 @@ namespace SchemaOps\Dropper\Generators;
 class Index
 {
     /**
-     * Generate composite index definitions for migration (composite primary, composite unique, composite index).
+     * Generate composite / fulltext / spatial index definitions for migration.
+     * Single-column indexes are emitted inline on the column definition,
+     * so this method only emits:
+     *   - Any fulltext / spatial index (single or composite)
+     *   - Composite btree indexes (unique, regular, primary)
      *
-     * @param  array<int, array<string, mixed>>  $indexes  
+     * @param  array<int, array<string, mixed>>  $indexes
+     * @param  array<int, array<string, mixed>>  $foreignKeys  Used to skip pure FK-backing indexes.
      * @return array<int, string>
      */
-    public function generate(array $indexes): array
+    public function generate(array $indexes, array $foreignKeys = []): array
     {
         $definitions = [];
 
-        // 1. Composite primary, unique and regular indexes
+        // Build a set of FK-backing index names so we can skip them.
+        $fkIndexNames = $this->buildForeignKeyIndexNames($foreignKeys);
+
         foreach ($indexes as $index) {
             $columns = (array) ($index['columns'] ?? []);
 
-            // Only composite indexes are generated at table level
+            // Single-column indexes are emitted inline on the column
             if (count($columns) <= 1) {
                 continue;
             }
 
-            $formattedColumns = "['" . implode("', '", $columns) . "']";
-            $name = $index['name'] ?? '';
+            $name  = $index['name'] ?? '';
+            $type  = strtolower($index['type'] ?? '');
+
+            // ── Fulltext ────────────────────────────────────────────────────
+            if ($type === 'fulltext') {
+                $formattedColumns = $this->formatColumns($columns);
+                $namePart = !empty($name) ? ", '{$name}'" : '';
+                $definitions[] = "\$table->fullText({$formattedColumns}{$namePart});";
+                continue;
+            }
+
+            // ── Spatial ─────────────────────────────────────────────────────
+            if ($type === 'spatial') {
+                $formattedColumns = $this->formatColumns($columns);
+                $namePart = !empty($name) ? ", '{$name}'" : '';
+                $definitions[] = "\$table->spatialIndex({$formattedColumns}{$namePart});";
+                continue;
+            }
+
+            // Skip pure FK-backing indexes (MySQL auto-creates them)
+            if (!empty($name) && isset($fkIndexNames[$name])) {
+                continue;
+            }
+
+            $formattedColumns = $this->formatColumns($columns);
 
             if ($this->isUnique($index)) {
-                if (!empty($name)) {
-                    $definitions[] = "\$table->unique({$formattedColumns}, '{$name}');";
-                }
-            } elseif ($this->isIndex($index)) {
-                if (!empty($name)) {
-                    $definitions[] = "\$table->index({$formattedColumns}, '{$name}');";
-                }
+                $namePart = !empty($name) ? ", '{$name}'" : '';
+                $definitions[] = "\$table->unique({$formattedColumns}{$namePart});";
             } elseif ($this->isPrimary($index)) {
-                if (!empty($name)) {
-                    $definitions[] = "\$table->primary({$formattedColumns}, '{$name}');";
-                }
+                // For composite primary keys, never pass the name 'primary' – Laravel
+                // generates it automatically.
+                $definitions[] = "\$table->primary({$formattedColumns});";
+            } else {
+                // Regular composite btree index
+                $namePart = !empty($name) ? ", '{$name}'" : '';
+                $definitions[] = "\$table->index({$formattedColumns}{$namePart});";
             }
         }
 
@@ -45,10 +74,42 @@ class Index
     }
 
     /**
+     * Format an array of column names as a Blueprint argument.
+     * Single column  → 'col'
+     * Multiple       → ['col1', 'col2']
+     */
+    protected function formatColumns(array $columns): string
+    {
+        if (count($columns) === 1) {
+            return "'" . $columns[0] . "'";
+        }
+
+        return "['" . implode("', '", $columns) . "']";
+    }
+
+    /**
+     * Build a lookup of index names that exist solely to back a foreign key.
+     * MySQL silently creates an index with the same name as the FK constraint.
+     *
+     * @param  array<int, array<string, mixed>>  $foreignKeys
+     * @return array<string, true>
+     */
+    protected function buildForeignKeyIndexNames(array $foreignKeys): array
+    {
+        $names = [];
+        foreach ($foreignKeys as $fk) {
+            $fkName = $fk['name'] ?? '';
+            if (!empty($fkName)) {
+                $names[$fkName] = true;
+            }
+        }
+        return $names;
+    }
+
+    /**
      * Check if a given index definition is a primary key.
      *
-     * @param  array<string, mixed>  $index 
-     * @return bool 
+     * @param  array<string, mixed>  $index
      */
     public function isPrimary(array $index): bool
     {
@@ -59,8 +120,7 @@ class Index
     /**
      * Check if a given index definition is a unique index (excluding primary keys).
      *
-     * @param  array<string, mixed>  $index  
-     * @return bool 
+     * @param  array<string, mixed>  $index
      */
     public function isUnique(array $index): bool
     {
@@ -73,21 +133,24 @@ class Index
     }
 
     /**
-     * Check if a given index definition is a regular (non-primary, non-unique) index.
+     * Check if a given index definition is a regular (non-primary, non-unique, non-fulltext, non-spatial) index.
      *
-     * @param  array<string, mixed>  $index 
-     * @return bool
+     * @param  array<string, mixed>  $index
      */
     public function isIndex(array $index): bool
     {
-        return !$this->isPrimary($index) && !$this->isUnique($index);
+        $type = strtolower($index['type'] ?? '');
+        return !$this->isPrimary($index)
+            && !$this->isUnique($index)
+            && $type !== 'fulltext'
+            && $type !== 'spatial';
     }
 
     /**
      * Get primary key column names from indexes array.
      *
-     * @param  array<int, array<string, mixed>>  $indexes  
-     * @return array<int, string> 
+     * @param  array<int, array<string, mixed>>  $indexes
+     * @return array<int, string>
      */
     public function getPrimaryKeyColumns(array $indexes): array
     {
@@ -103,16 +166,11 @@ class Index
     /**
      * Check if a column has a single-column primary key.
      *
-     * @param  string  $columnName 
-     * @param  array<int, array<string, mixed>>  $indexes 
-     * @return bool 
+     * @param  array<int, array<string, mixed>>  $indexes
      */
     public function isSinglePrimaryKey(string $columnName, array $indexes): bool
     {
-        $primaryColumns = array_filter(
-            $indexes,
-            fn($index) => $this->isPrimary($index) && !empty($index['columns'])
-        )[0]['columns'];
+        $primaryColumns = $this->getPrimaryKeyColumns($indexes);
 
         if (count($primaryColumns) !== 1) {
             return false;
@@ -124,9 +182,7 @@ class Index
     /**
      * Check if a column has a single-column unique index.
      *
-     * @param  string  $columnName 
-     * @param  array<int, array<string, mixed>>  $indexes 
-     * @return bool 
+     * @param  array<int, array<string, mixed>>  $indexes
      */
     public function isSingleUnique(string $columnName, array $indexes): bool
     {
@@ -145,16 +201,57 @@ class Index
     }
 
     /**
-     * Check if a column has a single-column regular index.
+     * Check if a column has a single-column regular (btree) index.
+     * Excludes fulltext and spatial index types.
      *
-     * @param  string  $columnName  
-     * @param  array<int, array<string, mixed>>  $indexes  
-     * @return bool 
+     * @param  array<int, array<string, mixed>>  $indexes
      */
     public function isSingleIndex(string $columnName, array $indexes): bool
     {
         foreach ($indexes as $index) {
             if (!$this->isIndex($index)) {
+                continue;
+            }
+
+            $columns = (array) ($index['columns'] ?? []);
+            if (count($columns) === 1 && strtolower($columns[0]) === strtolower($columnName)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Check if a column has a single-column fulltext index.
+     *
+     * @param  array<int, array<string, mixed>>  $indexes
+     */
+    public function isSingleFulltext(string $columnName, array $indexes): bool
+    {
+        foreach ($indexes as $index) {
+            if (strtolower($index['type'] ?? '') !== 'fulltext') {
+                continue;
+            }
+
+            $columns = (array) ($index['columns'] ?? []);
+            if (count($columns) === 1 && strtolower($columns[0]) === strtolower($columnName)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Check if a column has a single-column spatial index.
+     *
+     * @param  array<int, array<string, mixed>>  $indexes
+     */
+    public function isSingleSpatial(string $columnName, array $indexes): bool
+    {
+        foreach ($indexes as $index) {
+            if (strtolower($index['type'] ?? '') !== 'spatial') {
                 continue;
             }
 
