@@ -232,7 +232,7 @@ class MigrationGenerator
      */
     public function write(string $table, string $migration): string
     {
-        $migrationDir = database_path('migrations');
+        $migrationDir = database_path('migrations'); 
 
         if (!is_dir($migrationDir)) {
             mkdir($migrationDir, 0755, true);
